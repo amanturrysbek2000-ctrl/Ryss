@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Русский язык: Проверка знаний</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      margin: 0; padding: 16px;
+      background: #0b1120; color: #f1f5f9;
+      display: flex; flex-direction: column; align-items: center; min-height: 100vh;
+    }
+    .container { width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 16px; }
+    .card {
+      background: #162032; border: 1px solid #26354d; border-radius: 18px;
+      padding: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.35);
+    }
+    .qr-box {
+      background: #ffffff; padding: 16px; border-radius: 14px;
+      width: 222px; height: 222px; margin-bottom: 16px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .qr-box img {
+      width: 190px; height: 190px; display: block;
+    }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: #1e293b; border: 1px solid #334155; color: #93c5fd;
+      padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600;
+    }
+    h1 { margin: 12px 0 18px; font-size: 24px; line-height: 1.25; color: #38bdf8; }
+    h2 { margin: 0; font-size: 20px; color: #f8fafc; }
+    .btn-group { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+    button {
+      border: 1px solid #334155; background: #1e293b; color: #e2e8f0;
+      padding: 10px 16px; border-radius: 12px; font-size: 15px; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: 0.15s;
+    }
+    button:hover { background: #273549; }
+    button.primary { background: #0284c7; border-color: #0369a1; color: #fff; width: 100%; justify-content: center; }
+    button.primary:hover { background: #0369a1; }
+    button.danger { background: #3b1d2a; border-color: #7f1d1d; color: #fda4af; }
+    button.danger:hover { background: #4c2335; }
+    .results-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .count-pill {
+      background: #064e3b; color: #34d399; border: 1px solid #065f46;
+      padding: 5px 12px; border-radius: 999px; font-size: 13px; font-weight: 700;
+    }
+    .empty-text { text-align: center; color: #94a3b8; font-size: 14px; line-height: 1.5; padding: 14px 8px; }
+    .result-item {
+      display: flex; justify-content: space-between; align-items: center;
+      background: #0f172a; border: 1px solid #1e293b; padding: 12px 14px;
+      border-radius: 12px; margin-bottom: 8px;
+    }
+    .score-tag { background: #1d4ed8; color: #dbeafe; padding: 4px 10px; border-radius: 8px; font-weight: 700; font-size: 14px; }
+    input[type="text"] {
+      width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid #334155;
+      background: #0f172a; color: #fff; font-size: 16px; margin: 12px 0 16px;
+    }
+    .option-btn {
+      width: 100%; text-align: left; justify-content: flex-start;
+      padding: 13px 16px; margin-bottom: 10px; font-weight: 500;
+    }
+    .link-box {
+      margin-top: 12px; padding: 10px 12px; border-radius: 10px;
+      background: #0f172a; border: 1px solid #1e293b;
+      font-size: 12px; color: #93c5fd; word-break: break-all;
+    }
+    .status { font-size: 12px; color: #94a3b8; margin-top: 10px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <!-- ЭКРАН ОРГАНИЗАТОРА (С QR-КОДОМ) -->
+  <div id="host-view" class="hidden">
+    <div class="card">
+      <div class="qr-box"><img id="qr-img" alt="QR-код теста" /></div>
+      <div class="badge">🛡️ Комната #<span id="room-id-label">0000</span></div>
+      <h1 id="quiz-title-host">Русский язык: Проверка знаний</h1>
+      <div class="btn-group">
+        <button onclick="newRoom()">➕ Новая комната</button>
+        <button class="danger" onclick="clearResults()">🗑️ Очистить</button>
+        <button onclick="openTestHere()">📱 Открыть тест здесь</button>
+        <button onclick="copyLink()">🔗 Скопировать ссылку</button>
+      </div>
+      <div class="link-box" id="share-url-text"></div>
+      <div class="status" id="host-status">Подключение комнаты...</div>
+    </div>
+
+    <div class="card" style="margin-top: 16px;">
+      <div class="results-header">
+        <h2>🏆 Результаты участников</h2>
+        <span class="count-pill">Участников: <span id="participants-count">0</span></span>
+      </div>
+      <div id="results-list">
+        <div class="empty-text">Отсканируйте QR-код с телефона, введите имя и пройдите тест</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ЭКРАН УЧАСТНИКА (ПРОХОЖДЕНИЕ ТЕСТА) -->
+  <div id="player-view" class="hidden">
+    <div class="card" id="start-screen">
+      <div class="badge">🛡️ Комната #<span id="player-room-label">0000</span></div>
+      <h1 id="quiz-title-player">Русский язык: Проверка знаний</h1>
+      <label for="player-name" style="color:#cbd5e1; font-size:14px;">Введите ваше имя:</label>
+      <input type="text" id="player-name" placeholder="Например: Азамат" maxlength="25" />
+      <button class="primary" onclick="startQuiz()">Начать тест</button>
+    </div>
+
+    <div class="card hidden" id="question-screen">
+      <div class="badge">Вопрос <span id="q-num">1</span> из <span id="q-total">10</span></div>
+      <h2 id="q-text" style="margin: 14px 0 18px; line-height: 1.35;"></h2>
+      <div id="q-options"></div>
+    </div>
+
+    <div class="card hidden" id="finish-screen">
+      <div class="badge">✅ Тест завершён</div>
+      <h1 id="final-score" style="margin-bottom: 10px;"></h1>
+      <p id="send-status" style="color:#94a3b8; font-size:14px; margin-bottom: 18px;">Отправка результата...</p>
+      <button onclick="backToHost()">← Вернуться к QR-коду</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const QUIZ_TITLE = "Русский язык: Проверка знаний";
+  const QUESTIONS = [
+    {
+      q: "В каком слове на месте пропуска пишется буква И?",
+      options: ["пр..красный день", "пр..школьный участок", "пр..одолеть страх"],
+      correct: 1
+    },
+    {
+      q: "В каком варианте НЕ со словом пишется РАЗДЕЛЬНО?",
+      options: ["(не)прочитанная вовремя книга", "(не)лепый поступок", "(не)навидеть ложь"],
+      correct: 0
+    },
+    {
+      q: "В каком слове пишется НН?",
+      options: ["жаре..ый картофель", "серебря..ая ложка", "решё..ая задача"],
+      correct: 2
+    },
+    {
+      q: "Укажите слово с чередующейся гласной в корне:",
+      options: ["г..ризонт", "заг..релый", "г..рдиться"],
+      correct: 1
+    },
+    {
+      q: "В каком слове верно выделена ударная гласная?",
+      options: ["звОнит", "торты́", "красИвее"],
+      correct: 2
+    },
+    {
+      q: "Какое из этих слов является причастием?",
+      options: ["бегущий", "бег", "бегать"],
+      correct: 0
+    },
+    {
+      q: "В каком варианте пишется буква Ь?",
+      options: ["много туч..", "настеж..", "горяч.."],
+      correct: 1
+    },
+    {
+      q: "Сколько грамматических основ в предложении: «Солнце зашло, и на город опустились сумерки»?",
+      options: ["Одна", "Две", "Три"],
+      correct: 1
+    },
+    {
+      q: "В каком слове после Ц пишется буква Ы?",
+      options: ["ц..ркуль", "ц..ган", "станц..я"],
+      correct: 1
+    },
+    {
+      q: "Укажите верное написание:",
+      options: ["в течении часа", "вследствие дождя", "на встречу с другом (предлог)"],
+      correct: 1
+    }
+  ];
+
+  const params = new URLSearchParams(window.location.search);
+  const joinRoomId = params.get("room");
+  let currentRoom = joinRoomId || localStorage.getItem("quiz_room") || generateRoomCode();
+  let results = JSON.parse(localStorage.getItem("quiz_results_" + currentRoom) || "[]");
+  let peer = null;
+
+  document.getElementById("quiz-title-host").textContent = QUIZ_TITLE;
+  document.getElementById("quiz-title-player").textContent = QUIZ_TITLE;
+
+  function generateRoomCode() {
+    return String(Math.floor(1000 + Math.random() * 9000));
+  }
+
+  function getShareUrl() {
+    const cleanBase = window.location.origin + window.location.pathname;
+    return cleanBase + "?room=" + currentRoom;
+  }
+
+  function renderQR(urlText) {
+    const img = document.getElementById("qr-img");
+    const encoded = encodeURIComponent(urlText);
+    img.src = "https://api.qrserver.com/v1/create-qr-code/?size=250x250&ecc=M&margin=2&data=" + encoded;
+    img.onerror = function() {
+      img.onerror = null;
+      img.src = "https://quickchart.io/qr?size=250&margin=2&text=" + encoded;
+    };
+  }
+
+  function init() {
+    if (joinRoomId) {
+      showPlayer(joinRoomId);
+    } else {
+      showHost();
+    }
+  }
+
+  function showHost() {
+    document.getElementById("host-view").classList.remove("hidden");
+    document.getElementById("player-view").classList.add("hidden");
+    localStorage.setItem("quiz_room", currentRoom);
+    document.getElementById("room-id-label").textContent = currentRoom;
+
+    const shareUrl = getShareUrl();
+    document.getElementById("share-url-text").textContent = "Ссылка в QR: " + shareUrl;
+    renderQR(shareUrl);
+
+    results = JSON.parse(localStorage.getItem("quiz_results_" + currentRoom) || "[]");
+    renderResults();
+    startPeerHost();
+  }
+
+  function startPeerHost() {
+    const statusEl = document.getElementById("host-status");
+    if (window.location.protocol === "file:") {
+      statusEl.textContent = "⚠️ Файл открыт с памяти телефона. Открой сайт по адресу GitHub Pages!";
+      return;
+    }
+    if (typeof Peer === "undefined") {
+      statusEl.textContent = "🟢 Комната #" + currentRoom + " готова";
+      return;
+    }
+    if (peer) peer.destroy();
+    statusEl.textContent = "Подключение комнаты...";
+
+    peer = new Peer("pegas-ru-quiz-" + currentRoom);
+    peer.on("open", () => {
+      statusEl.textContent = "🟢 Комната активна — готова принимать ответы";
+    });
+    peer.on("connection", (conn) => {
+      conn.on("data", (data) => {
+        if (data && data.name) {
+          addResult(data.name, data.score, data.total);
+        }
+      });
+    });
+    peer.on("error", () => {
+      statusEl.textContent = "🟡 Нажмите «Новая комната», если номер занят";
+    });
+  }
+
+  function copyLink() {
+    const url = getShareUrl();
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(url);
+      document.getElementById("host-status").textContent = "✅ Ссылка скопирована в буфер обмена";
+    }
+  }
+
+  function addResult(name, score, total) {
+    results = JSON.parse(localStorage.getItem("quiz_results_" + currentRoom) || "[]");
+    results.unshift({ name, score, total });
+    localStorage.setItem("quiz_results_" + currentRoom, JSON.stringify(results));
+    renderResults();
+  }
+
+  function renderResults() {
+    const list = document.getElementById("results-list");
+    document.getElementById("participants-count").textContent = results.length;
+    if (results.length === 0) {
+      list.innerHTML = `<div class="empty-text">Отсканируйте QR-код с телефона, введите имя и пройдите тест</div>`;
+      return;
+    }
+    list.innerHTML = results.map(r => `
+      <div class="result-item">
+        <span>👤 ${escapeHtml(r.name)}</span>
+        <span class="score-tag">${r.score} / ${r.total}</span>
+      </div>
+    `).join("");
+  }
+
+  function newRoom() {
+    currentRoom = generateRoomCode();
+    results = [];
+    showHost();
+  }
+
+  function clearResults() {
+    results = [];
+    localStorage.setItem("quiz_results_" + currentRoom, "[]");
+    renderResults();
+  }
+
+  function openTestHere() {
+    showPlayer(currentRoom);
+  }
+
+  let playerName = "";
+  let qIndex = 0;
+  let score = 0;
+  let activeRoom = currentRoom;
+
+  function showPlayer(room) {
+    activeRoom = room;
+    document.getElementById("host-view").classList.add("hidden");
+    document.getElementById("player-view").classList.remove("hidden");
+    document.getElementById("start-screen").classList.remove("hidden");
+    document.getElementById("question-screen").classList.add("hidden");
+    document.getElementById("finish-screen").classList.add("hidden");
+    document.getElementById("player-room-label").textContent = room;
+  }
+
+  function startQuiz() {
+    const input = document.getElementById("player-name").value.trim();
+    if (!input) {
+      alert("Пожалуйста, введите имя!");
+      return;
+    }
+    playerName = input;
+    qIndex = 0;
+    score = 0;
+    document.getElementById("start-screen").classList.add("hidden");
+    document.getElementById("question-screen").classList.remove("hidden");
+    renderQuestion();
+  }
+
+  function renderQuestion() {
+    const item = QUESTIONS[qIndex];
+    document.getElementById("q-num").textContent = qIndex + 1;
+    document.getElementById("q-total").textContent = QUESTIONS.length;
+    document.getElementById("q-text").textContent = item.q;
+
+    const opts = document.getElementById("q-options");
+    opts.innerHTML = "";
+    item.options.forEach((opt, idx) => {
+      const btn = document.createElement("button");
+      btn.className = "option-btn";
+      btn.textContent = opt;
+      btn.onclick = () => selectAnswer(idx);
+      opts.appendChild(btn);
+    });
+  }
+
+  function selectAnswer(idx) {
+    if (idx === QUESTIONS[qIndex].correct) score++;
+    qIndex++;
+    if (qIndex < QUESTIONS.length) {
+      renderQuestion();
+    } else {
+      finishQuiz();
+    }
+  }
+
+  function finishQuiz() {
+    document.getElementById("question-screen").classList.add("hidden");
+    document.getElementById("finish-screen").classList.remove("hidden");
+    document.getElementById("final-score").textContent = `${playerName}, ваш результат: ${score} из ${QUESTIONS.length}`;
+
+    if (activeRoom === currentRoom) {
+      addResult(playerName, score, QUESTIONS.length);
+      document.getElementById("send-status").textContent = "✅ Результат сохранён в комнате #" + activeRoom;
+    }
+
+    if (typeof Peer !== "undefined" && window.location.protocol !== "file:") {
+      const sender = new Peer();
+      sender.on("open", () => {
+        const conn = sender.connect("pegas-ru-quiz-" + activeRoom);
+        conn.on("open", () => {
+          conn.send({ name: playerName, score, total: QUESTIONS.length });
+          document.getElementById("send-status").textContent = "✅ Результат отправлен организатору в комнату #" + activeRoom;
+        });
+      });
+    }
+  }
+
+  function backToHost() {
+    window.history.replaceState({}, "", window.location.pathname);
+    showHost();
+  }
+
+  function escapeHtml(text) {
+    const div = document.createElement("div");
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  init();
+</script>
+</body>
+</html>
